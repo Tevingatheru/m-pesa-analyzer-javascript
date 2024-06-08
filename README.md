@@ -1,1 +1,10 @@
-# m-pesa-analyzer-javascript
+# M-pesa-analyzer-javascript
+
+# Project structure
+The project structure is as follows:
+```plantuml
+* project
+** public
+*** images
+*** pdfs
+```

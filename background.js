@@ -1,6 +1,6 @@
 chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
-  console.log("Received message:", request);
-  if (request.file) {
+  console.log("Received message:", request, " name: ", request.fileName);
+  if (request.fileName) {
     var file = request.file;
     var allowedExtensions = /\.pdf$/i;
     console.log("Received file:", file);
@@ -14,7 +14,7 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
     processFile(file)
       .then(() => {
         sendResponse({ success: true, message: "File processed successfully" });
-      })
+      }) 
       .catch((error) => {
         sendResponse({ success: false, message: error.message });
       });
@@ -28,11 +28,11 @@ chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
 function processFile(file) {
   return new Promise((resolve, reject) => {
     try {
-      console.log(`Processing file: ${file.name}`);
+      console.log(`Processing file: ${file}`);
       resolve();
+
     } catch (error) {
       reject(error);
     }
   });
 }
-

@@ -1,13 +1,14 @@
+
 document.getElementById("uploadButton").addEventListener("click", function () {
   const fileUpload = document.getElementById("fileUpload");
   const file = fileUpload.files[0];
+  const pdfExtention = /\.pdf$/i;
 
-  console.log("file: ", file);
   if (!file) {
     alert("Please select a file");
     return;
   }
-  const pdfExtention = /\.pdf$/i;
+  
   if (!pdfExtention.exec(file.name)) {
     alert("Invalid file type. Please select a PDF");
     return;
@@ -16,13 +17,11 @@ document.getElementById("uploadButton").addEventListener("click", function () {
   const message = {
     fileName: file.name,
     fileSize: file.size,
-    fileType: file.type,
-    file: file,
+    fileType: file.type    
   };
 
   var myExtensionId = chrome.runtime.id;
-
-  console.log("message:", message, "Extention: ", myExtensionId);
+    
   chrome.runtime.sendMessage(myExtensionId, message, function (response) {
     try {
       if (chrome.runtime.lastError) {
@@ -35,3 +34,4 @@ document.getElementById("uploadButton").addEventListener("click", function () {
     }
   });
 });
+
