@@ -6,14 +6,22 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 export class PDFUtil {
     getPDFDocumentLoadingTask(file) {
-        return pdfjsLib
-            .getDocument(file);
+        try {
+            return pdfjsLib
+                .getDocument(file);
+        } catch (error) {
+            throw new Error(error);
+        }
     }
 
     getPDFPageProxy(pdfDocumentLoadingTask, pageNumber) {
-        return pdfDocumentLoadingTask
-            .promise.then(function (pdf) {
-                return pdf.getPage(pageNumber);
-            });
+        try {
+            return pdfDocumentLoadingTask
+                .promise.then(function (pdf) {
+                    return pdf.getPage(pageNumber);
+                });
+        } catch (error) {
+            throw new Error(error);
+        }
     }
 }

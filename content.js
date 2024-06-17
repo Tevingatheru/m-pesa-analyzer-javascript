@@ -1,6 +1,6 @@
 import { PDFUtil } from './pdf/pdf-utility.js';
 const searchWord = "m-pesa";
-let proxy;
+
 document.getElementById("uploadButton").addEventListener("click", async function () {
   const fileUpload = document.getElementById("fileUpload");
   const file = fileUpload.files[0];
@@ -11,11 +11,13 @@ document.getElementById("uploadButton").addEventListener("click", async function
       alert("Please select a file");
       return;
     }
+
     if (!pdfExtention.exec(file.name)) {
       alert("Invalid file type. Please select a PDF");
       return;
     }
-    const isValidMpesaStatement = await isMpesaStatement(file); // Wait for the promise to resolve
+
+    const isValidMpesaStatement = await isMpesaStatement(file, new FileReader());
     if (!isValidMpesaStatement) {
       alert("Invalid file. Please select a M-Pesa Statement");
       return;
@@ -25,7 +27,7 @@ document.getElementById("uploadButton").addEventListener("click", async function
       fileName: file.name,
       fileSize: file.size,
       fileType: file.type,
-      
+
     };
 
     sendMessage(message);
@@ -35,32 +37,33 @@ document.getElementById("uploadButton").addEventListener("click", async function
   }
 });
 
-function isMpesaStatement(file) {
+function isMpesaStatement(file, fileReader) {
   return new Promise((resolve, reject) => {
-    var process = new PDFUtil();
-    const fileReader = new FileReader();
-    let wordFound = false;
+    var pdfUtil = new PDFUtil();
     fileReader.readAsArrayBuffer(file);
+
+    async function processMpesaPDF(arrayBuffer) {
+      const documentLoadingTask = pdfUtil.getPDFDocumentLoadingTask({ data: arrayBuffer });      
+      const pageOne = await pdfUtil.getPDFPageProxy(documentLoadingTask, 1);
+      const textContent = await getTextContent(pageOne);
+      return textContent;
+    }
+
+    async function getTextContent(page) {
+      const textContent = await page.getTextContent();
+      return textContent;
+    }
 
     fileReader.onload = async () => {
       const arrayBuffer = fileReader.result;
-      const loadingTask = process.getPDFDocumentLoadingTask({ data: arrayBuffer });
-      proxy = await loadingTask.promise;
-      const pageOne = await proxy.getPage(1);
-      const textContent = await pageOne.getTextContent();
-      console.log("pageOne:", pageOne);
-
-      if (textContent.items.some(item => item.str.toLowerCase() === searchWord.toLowerCase())) {
-        wordFound = true;
-      }
-      if (wordFound) {
-        console.log("The word '" + searchWord + "' was found in the PDF.");
-      } else {
-        console.log("The word '" + searchWord + "' was not found in the PDF.");
-      }
-      console.log("PDF processed successfully!", proxy, loadingTask);
+      const textContent = await processMpesaPDF(arrayBuffer);
+      const wordFound = checkWordFound(textContent);
       resolve(wordFound);
     };
+
+    function checkWordFound(textContent) {
+      return textContent.items.some(item => item.str.toLowerCase() === searchWord.toLowerCase());
+    }
 
     fileReader.onerror = (error) => {
       console.error("Error reading PDF file:", error);
