@@ -24,4 +24,12 @@ export class PDFUtil {
             throw new Error(error);
         }
     }
+
+    getTextContent(page) {
+        try {            
+            return page.getTextContent();
+        } catch (error) {
+            throw new Error(error);
+        }
+    }
 }
