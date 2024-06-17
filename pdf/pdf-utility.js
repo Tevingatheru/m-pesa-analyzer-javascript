@@ -5,12 +5,12 @@ pdfjsLib.GlobalWorkerOptions.workerSrc =
 
 
 export class PDFUtil {
-    getPdf(file) {
+    getPDFDocumentLoadingTask(file) {
         return pdfjsLib
             .getDocument(file);
     }
 
-    getPage(pdfDocumentLoadingTask, pageNumber) {
+    getPDFPageProxy(pdfDocumentLoadingTask, pageNumber) {
         return pdfDocumentLoadingTask
             .promise.then(function (pdf) {
                 return pdf.getPage(pageNumber);

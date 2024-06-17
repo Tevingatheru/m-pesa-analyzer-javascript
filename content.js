@@ -44,10 +44,11 @@ function isMpesaStatement(file) {
 
     fileReader.onload = async () => {
       const arrayBuffer = fileReader.result;
-      const loadingTask = process.getPdf({ data: arrayBuffer });
+      const loadingTask = process.getPDFDocumentLoadingTask({ data: arrayBuffer });
       proxy = await loadingTask.promise;
       const pageOne = await proxy.getPage(1);
       const textContent = await pageOne.getTextContent();
+      console.log("pageOne:", pageOne);
 
       if (textContent.items.some(item => item.str.toLowerCase() === searchWord.toLowerCase())) {
         wordFound = true;
