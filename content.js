@@ -18,7 +18,8 @@ document.getElementById("uploadButton").addEventListener("click", async function
     }
 
     const fileReader = new FileReader();
-    fileReader.readAsArrayBuffer(file);
+    var buffer = fileReader.readAsArrayBuffer(file);
+
     const isValidMpesaStatement = await isMpesaStatement(fileReader);
     if (!isValidMpesaStatement) {
       alert("Invalid file. Please select a M-Pesa Statement");
@@ -33,8 +34,9 @@ document.getElementById("uploadButton").addEventListener("click", async function
     };
 
     sendMessage(message);
-
-    await tryExtractData(fileReader);
+    const fileReader2 = new FileReader();
+    var buffer2 = fileReader2.readAsArrayBuffer(file);
+    const extracted = await tryExtractData(fileReader2);
   } catch (error) {
     console.error(error);
     throw new Error("Failed to process PDF. \nError :", error.toString());
@@ -42,46 +44,40 @@ document.getElementById("uploadButton").addEventListener("click", async function
 });
 
 function tryExtractData(fileReader) {
-  return new Promise(async (resolve, reject) => {
-    try {
-      const tableData = await loadPdf(fileReader);
-      console.log("tableData out: ", tableData);
+  return new Promise((resolve, reject) => {
+    var tableData;
+    var pdfUtil = new PDFUtil();
 
-      resolve(tableData);
-    } catch (error) {
+    fileReader.onload = async () => {
+      const arrayBuffer = fileReader.result;
+      if (arrayBuffer === null) {
+        throw new Error("FileReader is empty.");
+      }
+
+      console.log("loadPdf - arrayBuffer:", arrayBuffer);
+
+      try {
+        const loadingTask = pdfUtil.getPDFDocumentLoadingTask({ data: arrayBuffer });
+        const pdfPromise = await loadingTask.promise;
+        console.log("pdfDoc:", pdfPromise);
+        const tableCoords = await findTable(pdfPromise);
+        console.log("tableCoords: ", tableCoords);
+        tableData = await extractTableData(tableCoords, pdfPromise);
+        console.log("tableData: ", tableData);
+        resolve();
+      } catch (error) {
+        throw new Error(error);
+      }
+    };
+
+    fileReader.onerror = (error) => {
+      console.error("Error reading PDF file:", error);
       reject(error);
-    }
+    };
+    console.log("tableData out: ", tableData);
+
+    resolve(tableData);
   });
-}
-
-async function loadPdf(fileReader) {
-  console.log("file:", fileReader.result);
-  if (fileReader.result === null) {
-    throw new Error("fileReader is empty.");
-  }
-  fileReader.onload = async () => {
-    const arrayBuffer = fileReader.result;
-    console.log("loadPdf - arrayBuffer:", arrayBuffer);
-    try {
-      const pdfUtil = new PDFUtil();
-      const loadingTask = pdfUtil.getPDFDocumentLoadingTask({ data: arrayBuffer });
-      const pdfDoc = await loadingTask.promise;
-      console.log("pdfDoc:", pdfDoc);
-      const tableCoords = await findTable(pdfPromise);
-      console.log("tableCoords: ", tableCoords);
-      const tableData = await extractTableData(tableCoords, pdfPromise);
-      console.log("tableData: ", tableData);
-      return tableData;
-    } catch (error) {
-      throw new Error(error);
-    }
-  };
-
-  fileReader.onerror = (error) => {
-    console.error("Error reading PDF file:", error);
-    reject(error);
-  };
-
 }
 
 async function findTable(pdfDoc) {
@@ -92,29 +88,50 @@ async function findTable(pdfDoc) {
     const page = await pdfDoc.getPage(pageNum);
     const content = await page.getTextContent();
     const items = content.items;
+    
+    let tableDetected = false;
+    let currentRow = [];
+    let currentColumn = [];
+    let lastY = 0;
+    let lastX = 0;
 
-    // Example logic to find the table based on its unique characteristics
-    // This will vary depending on the exact layout and appearance of your tables
-    // You may need to adjust the logic to accurately identify your table
+    items.forEach(item => {
+      if (item.transform[5] > lastY && item.transform[5] - lastY > 2) {
+        currentRow = [];
+        tableDetected = true;
+      }
 
-    // Placeholder for actual table detection logic
-    if (tableCoords) break;
+      if (item.transform[4] !== 0 && item.transform[4] - lastX > 2) {
+        currentColumn = [];
+      }
+
+      currentRow.push(item);
+      currentColumn.push(item);
+
+      lastY = item.transform[5];
+      lastX = item.transform[4];
+    });
+
+    if (tableDetected) {
+      tableCoords = { pageNum, items: currentRow };
+      break;
+    }
   }
 
   return tableCoords;
 }
 
 async function extractTableData(tableCoords, pdfDoc) {
-  const numRows = Math.ceil(tableCoords.height / 10); // Assuming average row height is 10 units
-  const numCols = Math.ceil(tableCoords.width / 15); // Assuming average column width is 15 units
+  const numRows = Math.ceil(tableCoords.height / 10);
+  const numCols = Math.ceil(tableCoords.width / 15); 
 
   let tableData = [];
 
   for (let row = 0; row < numRows; row++) {
     let rowData = [];
     for (let col = 0; col < numCols; col++) {
-      const x = tableCoords.x + col * 15; // Adjust based on actual column widths
-      const y = tableCoords.y + row * 10; // Adjust based on actual row heights
+      const x = tableCoords.x + col * 15; 
+      const y = tableCoords.y + row * 10; 
       const cell = await pdfDoc.getFormTextAtPoint(x, y);
       rowData.push(cell ? cell.text : '');
     }
@@ -156,7 +173,7 @@ function isMpesaStatement(fileReader) {
 function sendMessage(message) {
   try {
     var myExtensionId = chrome.runtime.id;
-    console.log("Send", message);
+
     chrome.runtime.sendMessage(myExtensionId, message, function (response) {
       try {
         if (chrome.runtime.lastError) {
